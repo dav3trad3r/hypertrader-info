@@ -1,0 +1,16 @@
+{
+  // Same-site path for the bots page's live feed: hypertrader.info/api/bots/public/*
+  // -> the Nagano dashboard's public read-only feed (nagano-agent dashboard/server.py).
+  // /public/bots is cached at the edge for 30 s; /public/ws is a WebSocket passed through.
+  // The upstream address is the FEED_ORIGIN secret (wrangler secret put FEED_ORIGIN).
+  // Deploy: npx wrangler deploy -c workers/bots-feed/wrangler.jsonc
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hypertrader-bots-feed",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "routes": [
+    { "pattern": "hypertrader.info/api/bots/*", "zone_name": "hypertrader.info" },
+    { "pattern": "www.hypertrader.info/api/bots/*", "zone_name": "hypertrader.info" }
+  ],
+  "observability": { "enabled": true }
+}
