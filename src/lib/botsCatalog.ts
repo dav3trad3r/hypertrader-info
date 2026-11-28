@@ -31,6 +31,8 @@ export interface BotSnapshot {
   liveSharpe: number | null;
   sharpeDays: number;
   btSharpe: number | null;
+  /** What the backtest covered, from the bot dashboard */
+  btNote?: string | null;
   mdd: number;
   open: number;
   /** [hours since the first point, equity] */

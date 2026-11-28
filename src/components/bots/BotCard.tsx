@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { AnimatedCounter } from '@/components/ui/animated-counter';
-import { BotMark, FamilyTag, ProtocolTag, Sparkline } from '@/components/bots/BotParts';
+import { BacktestTag, BotMark, FamilyTag, ProtocolTag, Sparkline } from '@/components/bots/BotParts';
 import { TrackHeatmap, type HeatmapDay } from '@/components/bots/TrackHeatmap';
 import { APY_MIN_DAYS, TRACK_RECORD_TARGET_DAYS, type Bot } from '@/lib/botsCatalog';
 import { cn } from '@/lib/utils';
+import { trackOnce } from '@/lib/insights';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const signedUsd = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${usd.format(Math.abs(v))}`;
@@ -36,7 +37,10 @@ export function BotCard({ bot }: { bot: Bot }) {
         <BotMark bot={bot} size={40} />
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold leading-tight text-foreground">{bot.title}</h3>
-          <FamilyTag family={bot.family} className="mt-1.5" />
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <FamilyTag family={bot.family} />
+            <BacktestTag bot={bot} />
+          </div>
         </div>
         <ProtocolTag protocol={bot.protocol} />
       </div>
@@ -85,7 +89,15 @@ export function BotCard({ bot }: { bot: Bot }) {
 
       {/* the 90 days */}
       <div className="space-y-2">
-        <TrackHeatmap bot={bot} active={day?.index ?? null} onActive={setDay} />
+        <TrackHeatmap
+          bot={bot}
+          active={day?.index ?? null}
+          onActive={d => {
+            setDay(d);
+            // which bots people dig into: once per bot per visit
+            if (d) trackOnce(`day:${bot.slug}`, 'day', { bot: bot.slug });
+          }}
+        />
         <div className="flex items-baseline justify-between gap-2 font-mono text-[11px] text-muted-foreground">
           {day ? (
             <>

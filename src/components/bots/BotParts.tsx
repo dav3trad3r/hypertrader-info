@@ -1,4 +1,4 @@
-import { Brain, LineChart, Grid3x3, ScanLine, Layers } from 'lucide-react';
+import { Brain, Check, LineChart, Grid3x3, ScanLine, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BasketLogo } from '@/components/BasketLogo';
 import { CoinIcon } from '@/components/CoinIcon';
@@ -50,6 +50,27 @@ export function ProtocolTag({ protocol, className }: { protocol: BotProtocol; cl
     <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground', className)}>
       <img src={p.mark} alt="" width={14} height={14} className="h-3.5 w-3.5 rounded-[3px]" />
       {p.name}
+    </span>
+  );
+}
+
+/** Whether the bot passed a profitable backtest before its paper run; the note on hover. */
+export function BacktestTag({ bot, className }: { bot: Bot; className?: string }) {
+  const passed = bot.btSharpe !== null && bot.btSharpe > 0;
+  const hint = passed
+    ? `Profitable backtest, Sharpe ${bot.btSharpe!.toFixed(2)}${bot.btNote ? `: ${bot.btNote}` : ''}`
+    : 'Claude makes its decisions live, so they cannot be replayed on past data. The 90 days on paper are its test.';
+  return (
+    <span
+      title={hint}
+      className={cn(
+        'inline-flex cursor-help items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+        passed ? 'bg-profit/10 text-profit' : 'bg-secondary text-muted-foreground',
+        className,
+      )}
+    >
+      {passed && <Check className="h-3 w-3" />}
+      {passed ? 'Backtested' : 'Paper only'}
     </span>
   );
 }

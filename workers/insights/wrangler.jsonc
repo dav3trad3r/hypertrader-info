@@ -1,0 +1,20 @@
+{
+  // First-party, cookie-free page analytics for hypertrader.info (the bots page first).
+  // The SPA posts small events to /api/insights; this Worker adds the country and a
+  // daily-salted visitor hash and stores them in D1. Cloudflare Web Analytics samples
+  // about 1 in 10 visits, too few to see who looks at a low-traffic page.
+  // Schema: workers/insights/schema.sql. Read: npx wrangler d1 execute hypertrader-insights --remote --command "..."
+  // Deploy: npx wrangler deploy -c workers/insights/wrangler.jsonc
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hypertrader-insights",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "routes": [
+    { "pattern": "hypertrader.info/api/insights", "zone_name": "hypertrader.info" },
+    { "pattern": "www.hypertrader.info/api/insights", "zone_name": "hypertrader.info" }
+  ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "hypertrader-insights", "database_id": "72a1e557-a2b9-425c-a794-e040222905e9" }
+  ],
+  "observability": { "enabled": true }
+}

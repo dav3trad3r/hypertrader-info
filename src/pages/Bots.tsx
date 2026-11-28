@@ -1,15 +1,21 @@
-import { useMemo, useState } from 'react';
-import { FlaskConical, LineChart, Wallet } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { FlaskConical, History, LineChart, Wallet } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { OpenSourceLinks } from '@/components/OpenSourceLinks';
 import { BotCard } from '@/components/bots/BotCard';
 import { FAMILIES, TRACK_RECORD_TARGET_DAYS, type BotFamily } from '@/lib/botsCatalog';
 import { useBotsFeed, type FeedStatus } from '@/hooks/useBotsFeed';
+import { track, usePageInsights } from '@/lib/insights';
 import { cn } from '@/lib/utils';
 
 const FAMILY_ORDER: BotFamily[] = ['gap', 'trend', 'basket', 'grid', 'ai'];
 
 const PLAN = [
+  {
+    icon: History,
+    title: 'Passed a backtest',
+    body: 'Every rule-based bot made money in a backtest on past market data (52 days to two years, depending on the bot) before it got a paper account. The two AI bots can’t be replayed that way, so paper is their test.',
+  },
   {
     icon: FlaskConical,
     title: `${TRACK_RECORD_TARGET_DAYS} days on paper`,
@@ -46,6 +52,23 @@ function FeedPill({ status, asOf }: { status: FeedStatus; asOf: Date }) {
 const Bots = () => {
   const [family, setFamily] = useState<BotFamily | 'all'>('all');
   const { bots, asOf, status } = useBotsFeed();
+  usePageInsights();
+
+  // its own title and description, for search results and shared links
+  useEffect(() => {
+    const title = document.title;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const description = meta?.content;
+    document.title = 'Trading bots: live 90-day track records | HyperTrader';
+    meta?.setAttribute(
+      'content',
+      'Hyperliquid trading bots that passed a profitable backtest, building a 90-day paper track record live: return, APY, Sharpe and daily P&L.',
+    );
+    return () => {
+      document.title = title;
+      if (meta && description !== undefined) meta.setAttribute('content', description);
+    };
+  }, []);
 
   const shown = useMemo(
     () =>
@@ -72,12 +95,12 @@ const Bots = () => {
         <section className="max-w-3xl space-y-3">
           <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Trading bots</h2>
           <p className="text-muted-foreground">
-            Each bot is building a {TRACK_RECORD_TARGET_DAYS}-day track record on paper. Watch how they do. The ones that finish in profit will be
-            available to run on your own Hyperliquid wallet.
+            Every rule-based bot here passed a profitable backtest first. Now each one is building a {TRACK_RECORD_TARGET_DAYS}-day track record on
+            paper, live. The ones that finish in profit will be available to run on your own Hyperliquid wallet.
           </p>
         </section>
 
-        <section aria-label="The plan" className="grid gap-3 sm:grid-cols-3">
+        <section aria-label="The plan" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PLAN.map((h, i) => (
             <div key={h.title} className="bg-card border border-border rounded-lg p-4">
               <div className="flex items-center gap-2">
@@ -100,7 +123,10 @@ const Bots = () => {
                   key={f}
                   role="tab"
                   aria-selected={family === f}
-                  onClick={() => setFamily(f)}
+                  onClick={() => {
+                    setFamily(f);
+                    track('filter', { value: f });
+                  }}
                   className={cn(
                     'rounded-full border px-3 py-1 text-sm transition-colors',
                     family === f ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground',
