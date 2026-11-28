@@ -71,7 +71,7 @@ export function Header() {
             >
               <Bot className="w-4 h-4" />
               <span>Bots</span>
-              <span className="hidden sm:inline rounded bg-amber-500/15 px-1.5 py-px text-[10px] font-medium text-amber-400">Preview</span>
+              <span className="rounded bg-primary/15 px-1.5 py-px text-[10px] font-medium text-primary">New</span>
             </NavLink>
           <a
             href={REPO_URL}

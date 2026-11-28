@@ -41,8 +41,14 @@ export interface BotSnapshot {
   tradesUntil?: number;
 }
 
+export type BotProtocol = 'hyperliquid' | 'bskts';
+
 export interface Bot extends BotSnapshot {
   slug: string;
+  /** Where its trades live: bskts for the basket bots, Hyperliquid for the rest */
+  protocol: BotProtocol;
+  /** When the 90-day paper track record completes */
+  trackRecordEnds: Date;
   title: string;
   tagline: string;
   family: BotFamily;
@@ -156,6 +162,8 @@ function build(s: BotSnapshot): Bot {
   return {
     ...s,
     slug: m.slug,
+    protocol: s.basket ? 'bskts' : 'hyperliquid',
+    trackRecordEnds: new Date(startedMs + TRACK_RECORD_TARGET_DAYS * DAY),
     title: m.title,
     tagline: m.tagline,
     family: m.family,

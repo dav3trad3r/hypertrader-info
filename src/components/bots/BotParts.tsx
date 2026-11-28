@@ -2,7 +2,9 @@ import { Brain, LineChart, Grid3x3, ScanLine, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BasketLogo } from '@/components/BasketLogo';
 import { CoinIcon } from '@/components/CoinIcon';
-import { FAMILIES, TRACK_RECORD_TARGET_DAYS, type Bot, type BotFamily } from '@/lib/botsCatalog';
+import { FAMILIES, TRACK_RECORD_TARGET_DAYS, type Bot, type BotFamily, type BotProtocol } from '@/lib/botsCatalog';
+import hyperliquidMark from '@/assets/hyperliquid.png';
+import bsktsMark from '@/assets/bskts.svg';
 
 const FAMILY_ICON: Record<BotFamily, typeof Brain> = {
   gap: ScanLine,
@@ -32,6 +34,22 @@ export function BotMark({ bot, size = 36 }: { bot: Bot; size?: number }) {
   return (
     <span className="inline-flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" style={{ width: size, height: size }}>
       <Icon className="w-1/2 h-1/2" />
+    </span>
+  );
+}
+
+const PROTOCOLS: Record<BotProtocol, { name: string; mark: string }> = {
+  hyperliquid: { name: 'Hyperliquid', mark: hyperliquidMark },
+  bskts: { name: 'bskts', mark: bsktsMark },
+};
+
+/** The protocol the bot trades on, with its mark. */
+export function ProtocolTag({ protocol, className }: { protocol: BotProtocol; className?: string }) {
+  const p = PROTOCOLS[protocol];
+  return (
+    <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground', className)}>
+      <img src={p.mark} alt="" width={14} height={14} className="h-3.5 w-3.5 rounded-[3px]" />
+      {p.name}
     </span>
   );
 }
@@ -76,15 +94,19 @@ export function Sparkline({ points, up, className, height = 44 }: { points: [num
 }
 
 /** Days of paper results against the target before real money. */
-export function TrackRecord({ days, className }: { days: number; className?: string }) {
+export function TrackRecord({ days, endsAt, className }: { days: number; endsAt?: Date; className?: string }) {
   const share = Math.min(1, days / TRACK_RECORD_TARGET_DAYS);
   return (
     <div className={cn('space-y-1', className)}>
       <div className="flex justify-between text-[11px] text-muted-foreground">
-        <span>Track record</span>
         <span className="font-mono">
           {Math.floor(days)} of {TRACK_RECORD_TARGET_DAYS} days
         </span>
+        {endsAt ? (
+          <span>Ends {endsAt.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
+        ) : (
+          <span>Track record</span>
+        )}
       </div>
       <div className="h-1 rounded-full bg-secondary overflow-hidden">
         <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(2, share * 100)}%` }} />
