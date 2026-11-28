@@ -3,7 +3,7 @@ import { FlaskConical, LineChart, Wallet } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { OpenSourceLinks } from '@/components/OpenSourceLinks';
 import { BotMark, FamilyTag, ProtocolTag, Sparkline, TrackRecord } from '@/components/bots/BotParts';
-import { BOTS, FAMILIES, SNAPSHOT_AS_OF, TRACK_RECORD_TARGET_DAYS, fmtPct, type Bot, type BotFamily } from '@/lib/botsCatalog';
+import { APY_MIN_DAYS, BOTS, FAMILIES, SNAPSHOT_AS_OF, TRACK_RECORD_TARGET_DAYS, fmtPct, type Bot, type BotFamily } from '@/lib/botsCatalog';
 import { cn } from '@/lib/utils';
 
 const FAMILY_ORDER: BotFamily[] = ['gap', 'trend', 'basket', 'grid', 'ai'];
@@ -17,7 +17,7 @@ const PLAN = [
   {
     icon: LineChart,
     title: 'A track record you can watch',
-    body: 'Return, trades and win rate for each bot from its first day, so you can judge it before it touches your money.',
+    body: 'Return, APY, Sharpe, trades and win rate for each bot from its first day, so you can judge it before it touches your money.',
   },
   {
     icon: Wallet,
@@ -25,6 +25,15 @@ const PLAN = [
     body: `Bots that finish the ${TRACK_RECORD_TARGET_DAYS} days in profit open up to run on your own Hyperliquid wallet. Your funds stay in it.`,
   },
 ];
+
+function Stat({ label, value, tone, hint }: { label: string; value: string; tone?: 'up' | 'down'; hint?: string }) {
+  return (
+    <div title={hint} className={cn(hint && 'cursor-help')}>
+      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dd className={cn('font-mono font-semibold', tone === 'up' ? 'text-profit' : tone === 'down' ? 'text-loss' : 'text-foreground')}>{value}</dd>
+    </div>
+  );
+}
 
 function BotCard({ bot }: { bot: Bot }) {
   const up = bot.pnl >= 0;
@@ -40,19 +49,30 @@ function BotCard({ bot }: { bot: Bot }) {
       </div>
       <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem]">{bot.tagline}</p>
       <Sparkline points={bot.series} up={up} />
-      <dl className="grid grid-cols-3 gap-2 text-center">
-        <div>
-          <dt className="text-[11px] text-muted-foreground">Return</dt>
-          <dd className={cn('font-mono font-semibold', up ? 'text-profit' : 'text-loss')}>{fmtPct(bot.returnPct)}</dd>
-        </div>
-        <div>
-          <dt className="text-[11px] text-muted-foreground">Trades</dt>
-          <dd className="font-mono font-semibold text-foreground">{bot.trades}</dd>
-        </div>
-        <div>
-          <dt className="text-[11px] text-muted-foreground">Win rate</dt>
-          <dd className="font-mono font-semibold text-foreground">{bot.winRate === null ? '–' : `${Math.round(bot.winRate)}%`}</dd>
-        </div>
+      <dl className="grid grid-cols-3 gap-x-2 gap-y-3 text-center">
+        <Stat label="Return" value={fmtPct(bot.returnPct)} tone={up ? 'up' : 'down'} />
+        <Stat
+          label="APY"
+          value={bot.apy === null ? '–' : `${bot.apy >= 0 ? '+' : ''}${Math.round(bot.apy).toLocaleString()}%`}
+          tone={bot.apy === null ? undefined : bot.apy >= 0 ? 'up' : 'down'}
+          hint={
+            bot.apy === null
+              ? `Shown from day ${APY_MIN_DAYS}`
+              : `Return so far x 365 / ${bot.daysLive.toFixed(1)} days. Not a forecast.`
+          }
+        />
+        <Stat
+          label="Sharpe"
+          value={bot.liveSharpe === null ? '–' : bot.liveSharpe.toFixed(1)}
+          hint={
+            bot.liveSharpe === null
+              ? 'Not reported for this bot yet'
+              : `Live, over ${bot.sharpeDays} days${bot.btSharpe === null ? '' : `. Backtest: ${bot.btSharpe.toFixed(1)}`}`
+          }
+        />
+        <Stat label="Trades" value={String(bot.trades)} />
+        <Stat label="Win rate" value={bot.winRate === null ? '–' : `${Math.round(bot.winRate)}%`} />
+        <Stat label="Worst drop" value={bot.mdd > 0 ? `-${bot.mdd.toFixed(1)}%` : '0%'} />
       </dl>
       <TrackRecord days={bot.daysLive} endsAt={bot.trackRecordEnds} />
     </article>

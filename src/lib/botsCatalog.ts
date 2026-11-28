@@ -60,6 +60,8 @@ export interface Bot extends BotSnapshot {
   returnPct: number;
   daysLive: number;
   winRate: number | null;
+  /** Simple annualised return in % (return x 365 / days live), null before APY_MIN_DAYS */
+  apy: number | null;
   /** Rough daily notional traded as a multiple of the account (for fee estimates) */
   turnoverPerDay: number;
   /** points for charts: [ms timestamp, equity] */
@@ -71,6 +73,8 @@ export interface Bot extends BotSnapshot {
 export const SNAPSHOT_AS_OF = new Date(`${snapshot.asOf}Z`);
 /** Days of paper results we want before a bot is offered for real money. */
 export const TRACK_RECORD_TARGET_DAYS = 90;
+/** APY needs at least this many days of results; before that a yearly figure is mostly noise. */
+export const APY_MIN_DAYS = 7;
 /** The builder fee the bots would charge, in basis points (1 bp = 0.01%). */
 export const BUILDER_FEE_BPS = 1;
 
@@ -173,6 +177,7 @@ function build(s: BotSnapshot): Bot {
     returnPct: (s.pnl / startBalance) * 100,
     daysLive,
     winRate: s.closed > 0 ? (s.wins / s.closed) * 100 : null,
+    apy: daysLive >= APY_MIN_DAYS ? ((s.pnl / startBalance) * 100 * 365) / daysLive : null,
     turnoverPerDay: notional / startBalance / daysLive,
     series: s.eq.map(([h, e]) => [firstMs + h * 36e5, e]),
     tradesUntilMs: s.tradesUntil ? firstMs + s.tradesUntil * 36e5 : null,
