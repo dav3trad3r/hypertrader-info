@@ -1,5 +1,6 @@
-import { TrendingUp, Github } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { TrendingUp, Github, Bot } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { cn } from '@/lib/utils';
 import { REPO_URL } from '@/lib/links';
 import { BSKTS_SITE } from '@/lib/bskts';
 import { PAPERTRADE_SITE } from '@/lib/papertrade';
@@ -58,6 +59,20 @@ export function Header() {
             </div>
           </div>
 
+          <div className="flex items-center gap-1 shrink-0">
+            <NavLink
+              to="/bots"
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-1.5 rounded-md px-2.5 py-2 text-sm transition-colors',
+                  isActive ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-secondary',
+                )
+              }
+            >
+              <Bot className="w-4 h-4" />
+              <span>Bots</span>
+              <span className="hidden sm:inline rounded bg-amber-500/15 px-1.5 py-px text-[10px] font-medium text-amber-400">Preview</span>
+            </NavLink>
           <a
             href={REPO_URL}
             target="_blank"
@@ -68,6 +83,7 @@ export function Header() {
           >
             <Github className="w-5 h-5" />
           </a>
+          </div>
         </div>
       </div>
     </header>
