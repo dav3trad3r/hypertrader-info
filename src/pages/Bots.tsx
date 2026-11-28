@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { FlaskConical, LineChart, Wallet } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { OpenSourceLinks } from '@/components/OpenSourceLinks';
-import { BotMark, FamilyTag, ProtocolTag, Sparkline, TrackRecord } from '@/components/bots/BotParts';
-import { APY_MIN_DAYS, BOTS, FAMILIES, SNAPSHOT_AS_OF, TRACK_RECORD_TARGET_DAYS, fmtPct, type Bot, type BotFamily } from '@/lib/botsCatalog';
+import { BotCard } from '@/components/bots/BotCard';
+import { FAMILIES, TRACK_RECORD_TARGET_DAYS, type BotFamily } from '@/lib/botsCatalog';
+import { useBotsFeed, type FeedStatus } from '@/hooks/useBotsFeed';
 import { cn } from '@/lib/utils';
 
 const FAMILY_ORDER: BotFamily[] = ['gap', 'trend', 'basket', 'grid', 'ai'];
@@ -17,7 +18,7 @@ const PLAN = [
   {
     icon: LineChart,
     title: 'A track record you can watch',
-    body: 'Return, APY, Sharpe, trades and win rate for each bot from its first day, so you can judge it before it touches your money.',
+    body: 'Return, APY, Sharpe and every day’s P&L, live from the bots, so you can judge each one before it touches your money.',
   },
   {
     icon: Wallet,
@@ -26,77 +27,42 @@ const PLAN = [
   },
 ];
 
-function Stat({ label, value, tone, hint }: { label: string; value: string; tone?: 'up' | 'down'; hint?: string }) {
+function FeedPill({ status, asOf }: { status: FeedStatus; asOf: Date }) {
+  const when = asOf.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
-    <div title={hint} className={cn(hint && 'cursor-help')}>
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className={cn('font-mono font-semibold', tone === 'up' ? 'text-profit' : tone === 'down' ? 'text-loss' : 'text-foreground')}>{value}</dd>
-    </div>
-  );
-}
-
-function BotCard({ bot }: { bot: Bot }) {
-  const up = bot.pnl >= 0;
-  return (
-    <article className="flex flex-col gap-3 bg-card border border-border rounded-lg p-4">
-      <div className="flex items-start gap-3">
-        <BotMark bot={bot} />
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground truncate">{bot.title}</h3>
-          <FamilyTag family={bot.family} className="mt-1" />
-        </div>
-        <ProtocolTag protocol={bot.protocol} />
-      </div>
-      <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem]">{bot.tagline}</p>
-      <Sparkline points={bot.series} up={up} />
-      <dl className="grid grid-cols-3 gap-x-2 gap-y-3 text-center">
-        <Stat label="Return" value={fmtPct(bot.returnPct)} tone={up ? 'up' : 'down'} />
-        <Stat
-          label="APY"
-          value={bot.apy === null ? '–' : `${bot.apy >= 0 ? '+' : ''}${Math.round(bot.apy).toLocaleString()}%`}
-          tone={bot.apy === null ? undefined : bot.apy >= 0 ? 'up' : 'down'}
-          hint={
-            bot.apy === null
-              ? `Shown from day ${APY_MIN_DAYS}`
-              : `Return so far x 365 / ${bot.daysLive.toFixed(1)} days. Not a forecast.`
-          }
-        />
-        <Stat
-          label="Sharpe"
-          value={bot.liveSharpe === null ? '–' : bot.liveSharpe.toFixed(1)}
-          hint={
-            bot.liveSharpe === null
-              ? 'Not reported for this bot yet'
-              : `Live, over ${bot.sharpeDays} days${bot.btSharpe === null ? '' : `. Backtest: ${bot.btSharpe.toFixed(1)}`}`
-          }
-        />
-        <Stat label="Trades" value={String(bot.trades)} />
-        <Stat label="Win rate" value={bot.winRate === null ? '–' : `${Math.round(bot.winRate)}%`} />
-        <Stat label="Worst drop" value={bot.mdd > 0 ? `-${bot.mdd.toFixed(1)}%` : '0%'} />
-      </dl>
-      <TrackRecord days={bot.daysLive} endsAt={bot.trackRecordEnds} />
-    </article>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
+        status === 'live' ? 'border-profit/30 bg-profit/10 text-profit' : 'border-border text-muted-foreground',
+      )}
+      title={status === 'live' ? 'Figures update every few seconds' : undefined}
+    >
+      <span className={cn('h-1.5 w-1.5 rounded-full', status === 'live' ? 'bg-profit' : 'bg-muted-foreground/60')} />
+      {status === 'live' ? 'Live' : status === 'connecting' ? 'Connecting…' : `Updated ${when}`}
+    </span>
   );
 }
 
 const Bots = () => {
   const [family, setFamily] = useState<BotFamily | 'all'>('all');
+  const { bots, asOf, status } = useBotsFeed();
 
   const shown = useMemo(
     () =>
-      BOTS.filter(b => family === 'all' || b.family === family).sort(
-        (a, b) => FAMILY_ORDER.indexOf(a.family) - FAMILY_ORDER.indexOf(b.family) || b.returnPct - a.returnPct,
-      ),
-    [family],
+      bots
+        .filter(b => family === 'all' || b.family === family)
+        .sort((a, b) => FAMILY_ORDER.indexOf(a.family) - FAMILY_ORDER.indexOf(b.family) || b.returnPct - a.returnPct),
+    // re-sort only when the set or filter changes, not on every tick, so cards don't jump
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [family, bots.length],
   );
+  const byId = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots]);
 
   const counts = useMemo(() => {
     const c: Partial<Record<BotFamily, number>> = {};
-    for (const b of BOTS) c[b.family] = (c[b.family] ?? 0) + 1;
+    for (const b of bots) c[b.family] = (c[b.family] ?? 0) + 1;
     return c;
-  }, []);
-
-  const asOf = SNAPSHOT_AS_OF.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  }, [bots]);
 
   return (
     <div className="min-h-screen bg-background grid-bg">
@@ -141,17 +107,17 @@ const Bots = () => {
                   )}
                 >
                   {f === 'all' ? 'All' : FAMILIES[f].label}
-                  <span className="ml-1.5 font-mono text-xs opacity-70">{f === 'all' ? BOTS.length : counts[f]}</span>
+                  <span className="ml-1.5 font-mono text-xs opacity-70">{f === 'all' ? bots.length : counts[f] ?? 0}</span>
                 </button>
               ))}
             </div>
-            <span className="text-xs text-muted-foreground">Updated {asOf}</span>
+            <FeedPill status={status} asOf={asOf} />
           </div>
           {family !== 'all' && <p className="text-sm text-muted-foreground">{FAMILIES[family].blurb}</p>}
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map(b => (
-              <BotCard key={b.slug} bot={b} />
+              <BotCard key={b.slug} bot={byId.get(b.id) ?? b} />
             ))}
           </div>
         </section>
@@ -160,7 +126,11 @@ const Bots = () => {
       <footer className="border-t border-border mt-12 py-6">
         <div className="container mx-auto px-4 text-center">
           <p className="text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">HyperTrader</span> • Paper results, not a forecast • Not financial advice<OpenSourceLinks />
+            <span className="font-medium text-foreground">HyperTrader</span> • Paper results, not a forecast • Not financial advice • Counters by{' '}
+            <a href="https://rareui.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              Rare UI
+            </a>
+            <OpenSourceLinks />
           </p>
         </div>
       </footer>

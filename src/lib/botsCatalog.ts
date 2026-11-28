@@ -1,12 +1,12 @@
-// The bots a visitor could run on their own Hyperliquid wallet (PREVIEW).
+// The Nagano paper bots, building a 90-day track record on /bots.
 //
-// Numbers come from a snapshot of the Nagano paper accounts (src/data/
-// bots-snapshot.json, taken 2026-11-28 from the bot dashboard, whose API needs a
-// login so the browser cannot read it live yet). Every figure is a paper result.
+// Live figures come from the bot dashboard's public feed (src/hooks/useBotsFeed.ts):
+// GET /public/bots for the figures and curves, a WebSocket /public/ws for ticks. The
+// snapshot in src/data/bots-snapshot.json (28 Nov) is the fallback when the feed is
+// down. Every figure is a paper result.
 //
-// Plan behind the page (see memory project-hypertrader-bots): non-custodial, one
-// bot per wallet, the user signs a named trading key and a builder fee with their
-// main wallet, and stopping a bot closes its positions.
+// Plan behind the page (see memory project-hypertrader-bots): bots that finish 90 days
+// in profit open up to run on a visitor's own wallet, non-custodial, one bot per wallet.
 
 import snapshot from '@/data/bots-snapshot.json';
 
@@ -39,6 +39,8 @@ export interface BotSnapshot {
    *  balance after each closed trade (the dashboard API returns only the start point and
    *  its latest 1,000 readings, so longer-running bots have a hole there). */
   tradesUntil?: number;
+  /** [UTC date, P&L that day] from the feed; derived from `eq` when missing */
+  daily?: [string, number][];
 }
 
 export type BotProtocol = 'hyperliquid' | 'bskts';
@@ -68,6 +70,8 @@ export interface Bot extends BotSnapshot {
   series: [number, number][];
   /** ms timestamp where saved equity readings begin; earlier points are closed-trade balances */
   tradesUntilMs: number | null;
+  /** P&L per UTC day since the start, oldest first */
+  days: { date: string; pnl: number }[];
 }
 
 export const SNAPSHOT_AS_OF = new Date(`${snapshot.asOf}Z`);
@@ -153,17 +157,32 @@ const META: Record<string, Meta> = {
 };
 
 const DAY = 864e5;
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-function build(s: BotSnapshot): Bot {
+/** End-of-day value minus the day before, for each UTC day from the start to `until`. */
+function dailyFromSeries(series: [number, number][], startBalance: number, until: number) {
+  const out: { date: string; pnl: number }[] = [];
+  if (!series.length) return out;
+  let prev = startBalance, value = series[0][1], i = 0;
+  for (let d = Math.floor(series[0][0] / DAY); d <= Math.floor(until / DAY); d++) {
+    const end = (d + 1) * DAY;
+    while (i < series.length && series[i][0] < end) value = series[i++][1];
+    out.push({ date: isoDay(d * DAY), pnl: value - prev });
+    prev = value;
+  }
+  return out;
+}
+
+function build(s: BotSnapshot, asOf: Date): Bot | null {
   const m = META[s.id];
+  if (!m) return null; // a bot the page has no write-up for yet
   const startBalance = Math.round(s.equity - s.pnl);
   const startedMs = Date.parse(`${s.started}Z`);
-  const daysLive = Math.max(0.5, (SNAPSHOT_AS_OF.getTime() - startedMs) / DAY);
+  const daysLive = Math.max(0.5, (asOf.getTime() - startedMs) / DAY);
   // each closed trade opened and closed one notional; an open one has only opened
   const notional = (s.closed * 2 + (s.trades - s.closed)) * m.perTrade * startBalance;
-  const lastPoint = s.eq[s.eq.length - 1]?.[0] ?? 0;
-  const firstMs = SNAPSHOT_AS_OF.getTime() - lastPoint * 36e5;
-  return {
+  const series: [number, number][] = s.eq.map(([h, e]) => [startedMs + h * 36e5, e]);
+  const bot: Bot = {
     ...s,
     slug: m.slug,
     protocol: s.basket ? 'bskts' : 'hyperliquid',
@@ -174,17 +193,52 @@ function build(s: BotSnapshot): Bot {
     rules: m.rules,
     coins: m.coins,
     startBalance,
-    returnPct: (s.pnl / startBalance) * 100,
+    returnPct: 0,
     daysLive,
     winRate: s.closed > 0 ? (s.wins / s.closed) * 100 : null,
-    apy: daysLive >= APY_MIN_DAYS ? ((s.pnl / startBalance) * 100 * 365) / daysLive : null,
+    apy: null,
     turnoverPerDay: notional / startBalance / daysLive,
-    series: s.eq.map(([h, e]) => [firstMs + h * 36e5, e]),
-    tradesUntilMs: s.tradesUntil ? firstMs + s.tradesUntil * 36e5 : null,
+    series,
+    tradesUntilMs: s.tradesUntil ? startedMs + s.tradesUntil * 36e5 : null,
+    days: s.daily
+      ? s.daily.map(([date, pnl]) => ({ date, pnl }))
+      : dailyFromSeries(series, startBalance, asOf.getTime()),
   };
+  return withEquity(bot, s.equity, asOf.getTime());
 }
 
-export const BOTS: Bot[] = (snapshot.bots as BotSnapshot[]).map(build);
+/** Restate the equity-driven figures (P&L, return, APY) at a new equity reading. */
+export function withEquity(bot: Bot, equity: number, at: number): Bot {
+  const pnl = equity - bot.startBalance;
+  const returnPct = (pnl / bot.startBalance) * 100;
+  const daysLive = Math.max(bot.daysLive, (at - Date.parse(`${bot.started}Z`)) / DAY);
+  return { ...bot, equity, pnl, returnPct, daysLive, apy: daysLive >= APY_MIN_DAYS ? (returnPct * 365) / daysLive : null };
+}
+
+/** A live tick: new equity, open count, a moving last point on the curve and today's P&L. */
+export function applyTick(bot: Bot, equity: number, open: number, at: number): Bot {
+  const next = withEquity(bot, equity, at);
+  const last = bot.series[bot.series.length - 1];
+  // the live point moves with each tick and is kept for good every 5 minutes
+  const series: [number, number][] =
+    (bot as LiveBot).liveTail && last && at - last[0] < 5 * 60_000
+      ? [...bot.series.slice(0, -1), [at, equity]]
+      : [...bot.series, [at, equity]];
+  const today = isoDay(at);
+  const days = [...bot.days];
+  const before = days.filter(d => d.date < today).reduce((sum, d) => sum + d.pnl, bot.startBalance);
+  if (days.length && days[days.length - 1].date === today) days[days.length - 1] = { date: today, pnl: equity - before };
+  else days.push({ date: today, pnl: equity - before });
+  return { ...next, open, series, days, liveTail: true } as LiveBot;
+}
+
+type LiveBot = Bot & { liveTail?: boolean };
+
+export function buildBots(raw: BotSnapshot[], asOf: Date): Bot[] {
+  return raw.map(s => build(s, asOf)).filter((b): b is Bot => b !== null);
+}
+
+export const BOTS: Bot[] = buildBots(snapshot.bots as BotSnapshot[], SNAPSHOT_AS_OF);
 
 export function botBySlug(slug: string | undefined): Bot | undefined {
   return BOTS.find(b => b.slug === slug);
