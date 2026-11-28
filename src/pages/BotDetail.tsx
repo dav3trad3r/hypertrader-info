@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { BotMark, FamilyTag, PaperTag, TrackRecord } from '@/components/bots/BotParts';
 import { RunBotDialog } from '@/components/bots/RunBotDialog';
-import { BUILDER_FEE_BPS, TRACK_RECORD_TARGET_DAYS, botBySlug, fmtPct, gapStarts, monthlyFee, type Bot } from '@/lib/botsCatalog';
+import { BUILDER_FEE_BPS, TRACK_RECORD_TARGET_DAYS, botBySlug, fmtPct, monthlyFee, type Bot } from '@/lib/botsCatalog';
 import { startRun, stopRun, usePreviewRuns } from '@/lib/botRuns';
 import { cn, formatCurrency } from '@/lib/utils';
 import NotFound from './NotFound';
@@ -37,20 +37,16 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: 'up
 function EquityChart({ bot }: { bot: Bot }) {
   const up = bot.pnl >= 0;
   const color = up ? 'hsl(var(--profit))' : 'hsl(var(--loss))';
-  // A gap in the saved points becomes a dashed straight line (the `bridge` series) and
-  // the solid line breaks there, so the chart never draws moves it has no data for.
-  const { data, hasGap } = useMemo(() => {
-    const s = bot.series;
-    const gaps = gapStarts(s);
-    const rows: { t: number; equity: number | null; bridge: number | null }[] = [];
-    s.forEach(([t, e], i) => {
-      rows.push({ t, equity: e, bridge: gaps.has(i) || gaps.has(i - 1) ? e : null });
-      if (gaps.has(i)) {
-        const [t2, e2] = s[i + 1];
-        rows.push({ t: (t + t2) / 2, equity: null, bridge: (e + e2) / 2 });
-      }
+  // Before `tradesUntilMs` the dashboard kept no readings, only trades: that stretch is
+  // the balance after each closed trade, drawn as steps. Both series share the joining point.
+  const { data, cut } = useMemo(() => {
+    const cut = bot.tradesUntilMs;
+    const rows = bot.series.map(([t, e], i) => {
+      const inTrades = cut !== null && t < cut;
+      const joins = cut !== null && !inTrades && (i === 0 || bot.series[i - 1][0] < cut);
+      return { t, trades: inTrades || joins ? e : null, equity: inTrades ? null : e };
     });
-    return { data: rows, hasGap: gaps.size > 0 };
+    return { data: rows, cut };
   }, [bot]);
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   return (
@@ -86,23 +82,30 @@ function EquityChart({ bot }: { bot: Bot }) {
           />
           <Tooltip
             content={({ active, payload }) => {
-              const row = payload?.[0]?.payload as { t: number; equity: number | null } | undefined;
-              if (!active || !row || row.equity === null) return null;
+              const row = payload?.[0]?.payload as { t: number; equity: number | null; trades: number | null } | undefined;
+              const v = row?.equity ?? row?.trades ?? null;
+              if (!active || !row || v === null) return null;
               return (
                 <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-md">
                   <p className="text-muted-foreground">
                     {new Date(row.t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                   </p>
-                  <p className="font-mono font-semibold text-foreground">{formatCurrency(row.equity)}</p>
+                  <p className="font-mono font-semibold text-foreground">{formatCurrency(v)}</p>
+                  {row.equity === null && <p className="text-muted-foreground">after a closed trade</p>}
                 </div>
               );
             }}
           />
-          <Area type="linear" dataKey="bridge" stroke={color} strokeWidth={1.5} strokeDasharray="4 4" strokeOpacity={0.6} fill="none" isAnimationActive={false} activeDot={false} />
+          <Area type="stepAfter" dataKey="trades" stroke={color} strokeWidth={1.5} strokeOpacity={0.7} fill="url(#bot-eq)" isAnimationActive={false} />
           <Area type="linear" dataKey="equity" stroke={color} strokeWidth={2} fill="url(#bot-eq)" />
         </AreaChart>
       </ResponsiveContainer>
-      {hasGap && <p className="mt-1 text-[11px] text-muted-foreground">Dashed: no points saved for those days, only the start and end values.</p>}
+      {cut !== null && (
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Up to {new Date(cut).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: balance after each closed trade. After that: account value
+          including open positions.
+        </p>
+      )}
     </div>
   );
 }

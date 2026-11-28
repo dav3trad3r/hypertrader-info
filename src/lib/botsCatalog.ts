@@ -35,6 +35,10 @@ export interface BotSnapshot {
   open: number;
   /** [hours since the first point, equity] */
   eq: [number, number][];
+  /** Hours where the dashboard's saved equity readings begin. Points before it are the
+   *  balance after each closed trade (the dashboard API returns only the start point and
+   *  its latest 1,000 readings, so longer-running bots have a hole there). */
+  tradesUntil?: number;
 }
 
 export interface Bot extends BotSnapshot {
@@ -54,6 +58,8 @@ export interface Bot extends BotSnapshot {
   turnoverPerDay: number;
   /** points for charts: [ms timestamp, equity] */
   series: [number, number][];
+  /** ms timestamp where saved equity readings begin; earlier points are closed-trade balances */
+  tradesUntilMs: number | null;
 }
 
 export const SNAPSHOT_AS_OF = new Date(`${snapshot.asOf}Z`);
@@ -161,6 +167,7 @@ function build(s: BotSnapshot): Bot {
     winRate: s.closed > 0 ? (s.wins / s.closed) * 100 : null,
     turnoverPerDay: notional / startBalance / daysLive,
     series: s.eq.map(([h, e]) => [firstMs + h * 36e5, e]),
+    tradesUntilMs: s.tradesUntil ? firstMs + s.tradesUntil * 36e5 : null,
   };
 }
 
@@ -177,13 +184,4 @@ export function monthlyFee(bot: Bot, balance: number, bps = BUILDER_FEE_BPS): nu
 
 export function fmtPct(v: number, digits = 1): string {
   return `${v >= 0 ? '+' : ''}${v.toFixed(digits)}%`;
-}
-
-/** Indexes i where the step from point i to i+1 is far longer than usual (no saved data in between). */
-export function gapStarts(points: [number, number][]): Set<number> {
-  const steps = points.slice(1).map((p, i) => p[0] - points[i][0]);
-  const typical = [...steps].sort((a, b) => a - b)[Math.floor(steps.length / 2)] ?? 0;
-  const out = new Set<number>();
-  steps.forEach((s, i) => typical > 0 && s > typical * 4 && out.add(i));
-  return out;
 }

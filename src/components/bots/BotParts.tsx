@@ -2,7 +2,7 @@ import { Brain, LineChart, Grid3x3, ScanLine, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BasketLogo } from '@/components/BasketLogo';
 import { CoinIcon } from '@/components/CoinIcon';
-import { FAMILIES, TRACK_RECORD_TARGET_DAYS, gapStarts, type Bot, type BotFamily } from '@/lib/botsCatalog';
+import { FAMILIES, TRACK_RECORD_TARGET_DAYS, type Bot, type BotFamily } from '@/lib/botsCatalog';
 
 const FAMILY_ICON: Record<BotFamily, typeof Brain> = {
   gap: ScanLine,
@@ -65,18 +65,12 @@ export function Sparkline({ points, up, className, height = 44 }: { points: [num
   const y0 = Math.min(...ys), y1 = Math.max(...ys);
   const sx = (x: number) => (x1 === x0 ? 0 : ((x - x0) / (x1 - x0)) * w);
   const sy = (y: number) => (y1 === y0 ? height / 2 : height - 2 - ((y - y0) / (y1 - y0)) * (height - 4));
-  const pt = (p: [number, number]) => `${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`;
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${pt(p)}`).join(' ');
-  // stretches with no saved points are drawn dashed, not as a smooth run
-  const gaps = gapStarts(points);
-  const solid = points.map((p, i) => `${i && !gaps.has(i - 1) ? 'L' : 'M'}${pt(p)}`).join(' ');
-  const dashed = [...gaps].map(i => `M${pt(points[i])} L${pt(points[i + 1])}`).join(' ');
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
   const stroke = up ? 'hsl(var(--profit))' : 'hsl(var(--loss))';
   return (
     <svg viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" className={cn('w-full', className)} style={{ height }} aria-hidden="true">
       <path d={`${d} L${w},${height} L0,${height} Z`} fill={stroke} opacity={0.08} />
-      <path d={solid} fill="none" stroke={stroke} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
-      {dashed && <path d={dashed} fill="none" stroke={stroke} strokeWidth={1.2} strokeDasharray="3 3" opacity={0.6} vectorEffect="non-scaling-stroke" />}
+      <path d={d} fill="none" stroke={stroke} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
