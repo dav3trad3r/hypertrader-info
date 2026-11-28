@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   day TEXT NOT NULL,                 -- UTC date
-  event TEXT NOT NULL,               -- view | filter | day | leave
+  event TEXT NOT NULL,               -- view | filter | day | leave | notify (waitlist form opened)
   path TEXT NOT NULL,
   bot TEXT,                          -- bot slug, for 'day' (heatmap looked at)
   value TEXT,                        -- filter picked, for 'filter'
@@ -31,3 +31,29 @@ CREATE TABLE IF NOT EXISTS salts (
   day TEXT PRIMARY KEY,
   salt TEXT NOT NULL
 );
+
+-- Bots waitlist: people who asked to be emailed when bots finish their 90 days.
+-- Kept apart from the anonymous page events. Removal: the unsubscribe link in any
+-- email (unsub_token) or the form on /privacy, which deletes the row.
+CREATE TABLE IF NOT EXISTS waitlist (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,        -- lower-cased
+  bots TEXT NOT NULL DEFAULT '',     -- comma-separated bot slugs they ticked; empty = any bot
+  source TEXT,                       -- page | card
+  consent TEXT NOT NULL,             -- the exact words they agreed to
+  consent_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  country TEXT,
+  unsub_token TEXT NOT NULL UNIQUE,
+  unsubscribed_at TEXT
+);
+
+-- Sign-up and removal attempts, for a per-visitor hourly limit (daily-salted hash, no IPs).
+CREATE TABLE IF NOT EXISTS attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  visitor TEXT NOT NULL,
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS attempts_visitor_at ON attempts (visitor, at);

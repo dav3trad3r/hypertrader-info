@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlaskConical, History, LineChart, Wallet } from 'lucide-react';
+import { Bell, FlaskConical, History, LineChart, Wallet } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { OpenSourceLinks } from '@/components/OpenSourceLinks';
 import { BotCard } from '@/components/bots/BotCard';
+import { WaitlistDialog } from '@/components/bots/WaitlistDialog';
+import { Button } from '@/components/ui/button';
 import { FAMILIES, TRACK_RECORD_TARGET_DAYS, type BotFamily } from '@/lib/botsCatalog';
 import { useBotsFeed, type FeedStatus } from '@/hooks/useBotsFeed';
 import { track, usePageInsights } from '@/lib/insights';
@@ -51,6 +53,7 @@ function FeedPill({ status, asOf }: { status: FeedStatus; asOf: Date }) {
 
 const Bots = () => {
   const [family, setFamily] = useState<BotFamily | 'all'>('all');
+  const [notify, setNotify] = useState<{ open: boolean; bot: string | null }>({ open: false, bot: null });
   const { bots, asOf, status } = useBotsFeed();
   usePageInsights();
 
@@ -80,6 +83,16 @@ const Bots = () => {
     [family, bots.length],
   );
   const byId = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots]);
+  // the form lists every bot, whatever the filter, in page order
+  const allBots = useMemo(
+    () => [...bots].sort((a, b) => FAMILY_ORDER.indexOf(a.family) - FAMILY_ORDER.indexOf(b.family)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bots.length],
+  );
+  const openNotify = (bot: string | null) => {
+    setNotify({ open: true, bot });
+    track('notify', bot ? { bot } : {});
+  };
 
   const counts = useMemo(() => {
     const c: Partial<Record<BotFamily, number>> = {};
@@ -98,6 +111,9 @@ const Bots = () => {
             Every rule-based bot here passed a profitable backtest first. Now each one is building a {TRACK_RECORD_TARGET_DAYS}-day track record on
             paper, live. The ones that finish in profit will be available to run on your own Hyperliquid wallet.
           </p>
+          <Button onClick={() => openNotify(null)} className="mt-1">
+            <Bell className="mr-2 h-4 w-4" /> Get notified
+          </Button>
         </section>
 
         <section aria-label="The plan" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -143,11 +159,18 @@ const Bots = () => {
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map(b => (
-              <BotCard key={b.slug} bot={byId.get(b.id) ?? b} />
+              <BotCard key={b.slug} bot={byId.get(b.id) ?? b} onNotify={openNotify} />
             ))}
           </div>
         </section>
       </main>
+
+      <WaitlistDialog
+        open={notify.open}
+        onOpenChange={open => setNotify(n => ({ ...n, open }))}
+        bots={allBots}
+        preselect={notify.bot}
+      />
 
       <footer className="border-t border-border mt-12 py-6">
         <div className="container mx-auto px-4 text-center">

@@ -4,7 +4,7 @@
 
 import { useEffect } from 'react';
 
-export type InsightEvent = 'view' | 'filter' | 'day' | 'leave';
+export type InsightEvent = 'view' | 'filter' | 'day' | 'leave' | 'notify';
 
 interface Payload {
   bot?: string;

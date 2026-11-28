@@ -8,6 +8,7 @@ import Sentiment from "./pages/Sentiment";
 import Whales from "./pages/Whales";
 import ShareImage from "./pages/ShareImage";
 import Bots from "./pages/Bots";
+import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -29,6 +30,7 @@ const App = () => (
               (pages/BotDetail, components/bots/RunBotDialog) stay unrouted until a bot
               finishes its 90 days in profit. */}
           <Route path="/bots" element={<Bots />} />
+          <Route path="/privacy" element={<Privacy />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

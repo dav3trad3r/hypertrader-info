@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Bell } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { AnimatedCounter } from '@/components/ui/animated-counter';
 import { BacktestTag, BotMark, FamilyTag, ProtocolTag, Sparkline } from '@/components/bots/BotParts';
@@ -23,7 +24,7 @@ function Stat({ label, value, tone, hint, className }: { label: string; value: s
   );
 }
 
-export function BotCard({ bot }: { bot: Bot }) {
+export function BotCard({ bot, onNotify }: { bot: Bot; onNotify?: (slug: string) => void }) {
   const [day, setDay] = useState<HeatmapDay | null>(null);
   const up = bot.pnl >= 0;
   const apyText = bot.apy === null ? '–' : `${bot.apy >= 0 ? '+' : ''}${Math.round(bot.apy).toLocaleString()}%`;
@@ -113,7 +114,20 @@ export function BotCard({ bot }: { bot: Bot }) {
               <span>
                 Day <span className="text-foreground">{dayNumber}</span> of {TRACK_RECORD_TARGET_DAYS}
               </span>
-              <span>Ends {shortDate(bot.trackRecordEnds)}</span>
+              <span className="flex items-center gap-2">
+                Ends {shortDate(bot.trackRecordEnds)}
+                {onNotify && (
+                  <button
+                    type="button"
+                    onClick={() => onNotify(bot.slug)}
+                    title={`Email me when ${bot.title} finishes its ${TRACK_RECORD_TARGET_DAYS} days`}
+                    aria-label={`Get notified about ${bot.title}`}
+                    className="-m-1 rounded-md p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-primary"
+                  >
+                    <Bell className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </span>
             </>
           )}
         </div>

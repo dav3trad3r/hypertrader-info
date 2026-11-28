@@ -1,5 +1,6 @@
 {
-  // First-party, cookie-free page analytics for hypertrader.info (the bots page first).
+  // First-party data for hypertrader.info: cookie-free page analytics (the bots page
+  // first) and the bots waitlist (/api/waitlist, see src/index.ts).
   // The SPA posts small events to /api/insights; this Worker adds the country and a
   // daily-salted visitor hash and stores them in D1. Cloudflare Web Analytics samples
   // about 1 in 10 visits, too few to see who looks at a low-traffic page.
@@ -11,7 +12,9 @@
   "compatibility_date": "2026-10-01",
   "routes": [
     { "pattern": "hypertrader.info/api/insights", "zone_name": "hypertrader.info" },
-    { "pattern": "www.hypertrader.info/api/insights", "zone_name": "hypertrader.info" }
+    { "pattern": "www.hypertrader.info/api/insights", "zone_name": "hypertrader.info" },
+    { "pattern": "hypertrader.info/api/waitlist*", "zone_name": "hypertrader.info" },
+    { "pattern": "www.hypertrader.info/api/waitlist*", "zone_name": "hypertrader.info" }
   ],
   "d1_databases": [
     { "binding": "DB", "database_name": "hypertrader-insights", "database_id": "72a1e557-a2b9-425c-a794-e040222905e9" }
