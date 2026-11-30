@@ -1,4 +1,4 @@
-import { Brain, Check, LineChart, Grid3x3, ScanLine, Layers } from 'lucide-react';
+import { Brain, Check, LineChart, Grid3x3, ScanLine, Layers, Sunrise } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BasketLogo } from '@/components/BasketLogo';
 import { CoinIcon } from '@/components/CoinIcon';
@@ -8,6 +8,7 @@ import bsktsMark from '@/assets/bskts.svg';
 
 const FAMILY_ICON: Record<BotFamily, typeof Brain> = {
   gap: ScanLine,
+  breakout: Sunrise,
   trend: LineChart,
   basket: Layers,
   grid: Grid3x3,

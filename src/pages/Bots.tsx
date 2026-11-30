@@ -10,7 +10,7 @@ import { useBotsFeed, type FeedStatus } from '@/hooks/useBotsFeed';
 import { track, usePageInsights } from '@/lib/insights';
 import { cn } from '@/lib/utils';
 
-const FAMILY_ORDER: BotFamily[] = ['gap', 'trend', 'basket', 'grid', 'ai'];
+const FAMILY_ORDER: BotFamily[] = ['gap', 'breakout', 'trend', 'basket', 'grid', 'ai'];
 
 const PLAN = [
   {
@@ -54,7 +54,7 @@ function FeedPill({ status, asOf }: { status: FeedStatus; asOf: Date }) {
 const Bots = () => {
   const [family, setFamily] = useState<BotFamily | 'all'>('all');
   const [notify, setNotify] = useState<{ open: boolean; bot: string | null }>({ open: false, bot: null });
-  const { bots, asOf, status } = useBotsFeed();
+  const { bots, asOf, status, fromFeed } = useBotsFeed();
   usePageInsights();
 
   // its own title and description, for search results and shared links
@@ -78,9 +78,10 @@ const Bots = () => {
       bots
         .filter(b => family === 'all' || b.family === family)
         .sort((a, b) => FAMILY_ORDER.indexOf(a.family) - FAMILY_ORDER.indexOf(b.family) || b.returnPct - a.returnPct),
-    // re-sort only when the set or filter changes, not on every tick, so cards don't jump
+    // sort on the saved copy, once more when the live figures arrive, and on a filter change;
+    // not on every tick, so cards don't jump
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [family, bots.length],
+    [family, bots.length, fromFeed],
   );
   const byId = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots]);
   // the form lists every bot, whatever the filter, in page order

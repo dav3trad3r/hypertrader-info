@@ -10,7 +10,7 @@
 
 import snapshot from '@/data/bots-snapshot.json';
 
-export type BotFamily = 'gap' | 'trend' | 'basket' | 'grid' | 'ai';
+export type BotFamily = 'gap' | 'breakout' | 'trend' | 'basket' | 'grid' | 'ai';
 
 export interface BotSnapshot {
   id: string;
@@ -87,7 +87,11 @@ export const BUILDER_FEE_BPS = 1;
 export const FAMILIES: Record<BotFamily, { label: string; blurb: string }> = {
   gap: {
     label: 'Gap fill',
-    blurb: 'Waits for price to come back into a recent one-hour gap, then trades in the direction of the daily trend.',
+    blurb: 'Waits for price to come back into a recent one-hour gap, then trades it: with the daily trend, or once a 15-minute candle confirms the move.',
+  },
+  breakout: {
+    label: 'Breakout',
+    blurb: 'Trades the first break out of the US market’s opening half hour, and closes everything before the market does.',
   },
   trend: {
     label: 'Trend',
@@ -103,7 +107,7 @@ export const FAMILIES: Record<BotFamily, { label: string; blurb: string }> = {
   },
   ai: {
     label: 'AI',
-    blurb: 'Claude makes or filters the trading decisions.',
+    blurb: 'Claude makes the trading decisions, or manages trades the rule bots open.',
   },
 };
 
@@ -111,7 +115,7 @@ const GAP_RULES = (minGap: string, extra: string[] = []) => [
   `Enters on the first return into a one-hour gap of at least ${minGap} the market's average range (ATR), in the daily trend`,
   'Stop goes just beyond the gap, never more than 5% away',
   ...extra,
-  'Uses the whole account per trade (1x, no leverage), up to five trades at once',
+  'Uses 20% of the account per trade, up to five trades at once (1x in total)',
   'Scans every liquid stock, index and commodity market on Hyperliquid',
 ];
 
@@ -140,12 +144,15 @@ interface Meta {
 }
 
 const META: Record<string, Meta> = {
-  'nagano-fvg-paper': { slug: 'gap-fill', title: 'Gap Fill', tagline: 'One-hour gaps of 1 ATR or more, across every stock and commodity market', family: 'gap', rules: GAP_RULES('1x', ['Skips new entries over the weekend']), coins: null, perTrade: 1 },
-  'nagano-fvg-watchdog': { slug: 'gap-fill-watchdog', title: 'Gap Fill + AI Watchdog', tagline: 'Gap Fill, with Claude able to veto entries that look wrong', family: 'gap', rules: GAP_RULES('1x', ['Claude reviews each entry and can block it', 'Skips new entries over the weekend']), coins: null, perTrade: 1 },
-  'nagano-fvg-asdeployed': { slug: 'gap-fill-fast', title: 'Gap Fill Fast', tagline: 'Takes smaller gaps (0.25 ATR), so it trades far more often', family: 'gap', rules: GAP_RULES('0.25x'), coins: null, perTrade: 1 },
-  'nagano-fvg-trail': { slug: 'gap-fill-trailing', title: 'Gap Fill Trailing', tagline: 'Gap Fill with a 2 ATR trailing stop to hold winners longer', family: 'gap', rules: GAP_RULES('1x', ['Trails the stop 2 ATR behind price once a trade is in profit', 'Skips new entries over the weekend']), coins: null, perTrade: 1 },
-  'nagano-trend-paper': { slug: 'crypto-trend', title: 'Crypto Trend', tagline: 'Always long or short BTC, ETH and SOL with the 50/200 trend', family: 'trend', rules: ['Long when the 50 moving average is above the 200 on 4-hour candles, short when below', 'Always in the market on BTC, ETH and SOL', '1x of the account, split across the three'], coins: ['BTC', 'ETH', 'SOL'], perTrade: 1 },
-  'nagano-trend-trail': { slug: 'crypto-trend-trailing', title: 'Crypto Trend Trailing', tagline: 'Crypto Trend with a 6 ATR trailing stop', family: 'trend', rules: ['Long when the 50 moving average is above the 200 on 4-hour candles, short when below', 'Trails a stop 6 ATR behind price; after a stop it waits for the averages to cross again', '1x of the account, split across BTC, ETH and SOL'], coins: ['BTC', 'ETH', 'SOL'], perTrade: 1 },
+  'nagano-fvg-paper': { slug: 'gap-fill', title: 'Gap Fill', tagline: 'One-hour gaps of 1 ATR or more, across every stock and commodity market', family: 'gap', rules: GAP_RULES('1x', ['Skips new entries over the weekend']), coins: null, perTrade: 0.2 },
+  'nagano-fvg-watchdog': { slug: 'gap-fill-watchdog', title: 'Gap Fill + AI Watchdog', tagline: 'Gap Fill, with Claude watching open trades: it can close them early or tighten stops', family: 'gap', rules: GAP_RULES('1x', ['Claude reviews open trades and can close them or tighten stops; it never opens trades or widens stops', 'After a loss, Claude can block similar entries for up to 30 days', 'Skips new entries over the weekend']), coins: null, perTrade: 0.2 },
+  'nagano-fvg-asdeployed': { slug: 'gap-fill-fast', title: 'Gap Fill Fast', tagline: 'Takes smaller gaps (0.25 ATR), so it trades far more often', family: 'gap', rules: GAP_RULES('0.25x'), coins: null, perTrade: 0.2 },
+  'nagano-fvg-trail': { slug: 'gap-fill-trailing', title: 'Gap Fill Trailing', tagline: 'Gap Fill with a 2 ATR trailing stop to hold winners longer', family: 'gap', rules: GAP_RULES('1x', ['Trails the stop 2 ATR behind price once a trade is in profit', 'Skips new entries over the weekend']), coins: null, perTrade: 0.2 },
+  'nagano-fvg-mtf': { slug: 'gap-fill-confirmed', title: 'Gap Fill Confirmed', tagline: 'Enters a one-hour gap only after a 15-minute break confirms it. Up to 5x exposure', family: 'gap', rules: ['Watches for price to return into a one-hour gap of at least 0.5x the market’s average range (ATR)', 'Enters on the first 15-minute close beyond the last swing high or low, within four hours', 'Stop just beyond the gap, target at three times the risk', 'Risks 0.5% of the account per trade, at most 20% of it in one market and 5x across all of them'], coins: null, perTrade: 0.2 },
+  'nagano-orb-paper': { slug: 'opening-breakout', title: 'Opening Breakout', tagline: 'Trades the first break out of the US market’s opening half hour. Up to 5x exposure', family: 'breakout', rules: ['Marks the high and low of the first 30 minutes after the US market opens (9:30 to 10:00 New York)', 'Enters on the first 5-minute close beyond that range, up to 12:00 New York, once a day per market', 'Stop on the other side of the range, target at twice the risk; closes whatever is left 5 minutes before the market does', 'Risks 0.5% of the account per trade, at most 20% of it in one market and 5x across all of them'], coins: null, perTrade: 0.2 },
+  'nagano-orb-watchdog': { slug: 'opening-breakout-watchdog', title: 'Breakout + AI Watchdog', tagline: 'Opening Breakout, with Claude able to close trades early or tighten stops. Up to 5x exposure', family: 'breakout', rules: ['Marks the high and low of the first 30 minutes after the US market opens (9:30 to 10:00 New York)', 'Enters on the first 5-minute close beyond that range, up to 12:00 New York, once a day per market', 'Stop on the other side of the range, target at twice the risk; closes whatever is left 5 minutes before the market does', 'Risks 0.5% of the account per trade, at most 20% of it in one market and 5x across all of them', 'Claude reviews open trades and can close them or tighten stops; it never opens trades or widens stops', 'After a loss, Claude can block similar entries for up to 30 days'], coins: null, perTrade: 0.2 },
+  'nagano-trend-paper': { slug: 'crypto-trend', title: 'Crypto Trend', tagline: 'Always long or short BTC, ETH and SOL with the 50/200 trend', family: 'trend', rules: ['Long when the 50 moving average is above the 200 on 4-hour candles, short when below', 'Always in the market on BTC, ETH and SOL', '1x of the account, split across the three'], coins: ['BTC', 'ETH', 'SOL'], perTrade: 1 / 3 },
+  'nagano-trend-trail': { slug: 'crypto-trend-trailing', title: 'Crypto Trend Trailing', tagline: 'Crypto Trend with a 6 ATR trailing stop', family: 'trend', rules: ['Long when the 50 moving average is above the 200 on 4-hour candles, short when below', 'Trails a stop 6 ATR behind price; after a stop it waits for the averages to cross again', '1x of the account, split across BTC, ETH and SOL'], coins: ['BTC', 'ETH', 'SOL'], perTrade: 1 / 3 },
   'nagano-basket-fable': { slug: 'fable-basket', title: 'FABLE Basket', tagline: 'Chipmakers MU, AMD, TSM, INTC and SNDK traded as one', family: 'basket', rules: BASKET_RULES('FABLE', 'MU, AMD, TSM, INTC, SNDK'), coins: ['xyz:MU', 'xyz:AMD', 'xyz:TSM', 'xyz:INTC', 'xyz:SNDK'], perTrade: 1 },
   'nagano-basket-buildout': { slug: 'buildout-basket', title: 'BUILDOUT Basket', tagline: 'AI infrastructure names traded as one', family: 'basket', rules: BASKET_RULES('BUILDOUT', 'AVGO, CBRS, CRWV, NBIS, ORCL'), coins: ['xyz:AVGO', 'xyz:CBRS', 'xyz:CRWV', 'xyz:NBIS', 'xyz:ORCL'], perTrade: 1 },
   'nagano-basket-metals': { slug: 'metals-basket', title: 'METALS Basket', tagline: 'Gold, copper and silver traded as one', family: 'basket', rules: BASKET_RULES('METALS', 'GOLD, COPPER, SILVER'), coins: ['xyz:GOLD', 'xyz:COPPER', 'xyz:SILVER'], perTrade: 1 },
@@ -154,8 +161,8 @@ const META: Record<string, Meta> = {
   'nagano-grid-tsla': { slug: 'tsla-grid', title: 'TSLA Grid', tagline: 'Neutral ladder on Tesla, 0.5% steps', family: 'grid', rules: GRID_RULES('TSLA', '0.5%', '50', '$500'), coins: ['xyz:TSLA'], perTrade: 500 / 25000 },
   'nagano-grid-cl': { slug: 'crude-grid', title: 'Crude Grid', tagline: 'Neutral ladder on crude oil, 0.5% steps', family: 'grid', rules: GRID_RULES('crude oil', '0.5%', '50', '$500'), coins: ['xyz:CL'], perTrade: 500 / 25000 },
   'nagano-grid-copper': { slug: 'copper-lean-grid', title: 'Copper Lean Grid', tagline: 'Leans long above the 140-day average, short below', family: 'grid', rules: ['Leans long while copper is above its 140-day moving average, short while below (2% band)', 'Eight orders, 0.8% apart, 1x of the account', 'Moves the ladder when price runs three steps past either end'], coins: ['xyz:COPPER'], perTrade: 1 / 8 },
-  'nagano-claude-paper': { slug: 'claude-trader', title: 'Claude Trader', tagline: 'Claude reads the markets and decides every trade', family: 'ai', rules: ['Claude reviews the markets each cycle and decides entries, exits and size', 'Bound by the same 5% stop cap and 1x limit as the rule bots'], coins: null, perTrade: 1 },
-  'nagano-claude-signals': { slug: 'claude-gap-filter', title: 'Claude Gap Filter', tagline: 'Gap Fill signals, taken only when Claude agrees', family: 'ai', rules: ['Starts from Gap Fill Trailing signals', 'Claude accepts or rejects each one before it is traded', 'Same stops and sizing as Gap Fill Trailing'], coins: null, perTrade: 1 },
+  'nagano-claude-paper': { slug: 'claude-trader', title: 'Claude Trader', tagline: 'Claude reads the markets and decides every trade. Up to 5x exposure', family: 'ai', rules: ['Claude reviews the markets each cycle and decides entries, exits and size', 'Risks about 0.5% of the account per trade, up to 5x the account across all trades'], coins: null, perTrade: 0.37 },
+  'nagano-claude-signals': { slug: 'claude-gap-manager', title: 'Claude Gap Manager', tagline: 'Takes every Gap Fill signal (since 27 Nov) and Claude manages the trade. Up to 5x exposure', family: 'ai', rules: ['Takes every Gap Fill and Gap Fill Trailing entry it is allowed to; until 27 Nov Claude could skip them', 'Claude manages each trade once it is open', 'Risks about 0.5% of the account per trade, up to 5x the account across all trades'], coins: null, perTrade: 0.27 },
 };
 
 const DAY = 864e5;
