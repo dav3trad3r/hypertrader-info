@@ -71,7 +71,7 @@ export function BotCard({ bot, onNotify }: { bot: Bot; onNotify?: (slug: string)
           label="APY"
           value={apyText}
           tone={bot.apy === null ? undefined : bot.apy >= 0 ? 'up' : 'down'}
-          hint={bot.apy === null ? `Shown from day ${RATIO_MIN_DAYS}` : `Return so far x 365 / ${bot.daysLive.toFixed(1)} days. Not a forecast.`}
+          hint={bot.apy === null ? `Shown after ${RATIO_MIN_DAYS} full days` : `Return so far x 365 / ${bot.daysLive.toFixed(1)} days. Not a forecast.`}
         />
         <Stat
           label="Sharpe"
@@ -80,7 +80,7 @@ export function BotCard({ bot, onNotify }: { bot: Bot; onNotify?: (slug: string)
             bot.liveSharpe === null
               ? 'Not reported for this bot yet'
               : bot.sharpe === null
-                ? `Shown from day ${RATIO_MIN_DAYS}${bot.btSharpe === null ? '' : `. Backtest: ${bot.btSharpe.toFixed(1)}`}`
+                ? `Shown after ${RATIO_MIN_DAYS} full days${bot.btSharpe === null ? '' : `. Backtest: ${bot.btSharpe.toFixed(1)}`}`
                 : `Live, over ${bot.sharpeDays} days${bot.btSharpe === null ? '' : `. Backtest: ${bot.btSharpe.toFixed(1)}`}`
           }
         />
