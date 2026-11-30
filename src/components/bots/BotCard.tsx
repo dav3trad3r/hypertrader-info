@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { AnimatedCounter } from '@/components/ui/animated-counter';
 import { BacktestTag, BotMark, FamilyTag, ProtocolTag, Sparkline } from '@/components/bots/BotParts';
 import { TrackHeatmap, type HeatmapDay } from '@/components/bots/TrackHeatmap';
-import { APY_MIN_DAYS, TRACK_RECORD_TARGET_DAYS, type Bot } from '@/lib/botsCatalog';
+import { RATIO_MIN_DAYS, TRACK_RECORD_TARGET_DAYS, type Bot } from '@/lib/botsCatalog';
 import { cn } from '@/lib/utils';
 import { trackOnce } from '@/lib/insights';
 
@@ -71,15 +71,17 @@ export function BotCard({ bot, onNotify }: { bot: Bot; onNotify?: (slug: string)
           label="APY"
           value={apyText}
           tone={bot.apy === null ? undefined : bot.apy >= 0 ? 'up' : 'down'}
-          hint={bot.apy === null ? `Shown from day ${APY_MIN_DAYS}` : `Return so far x 365 / ${bot.daysLive.toFixed(1)} days. Not a forecast.`}
+          hint={bot.apy === null ? `Shown from day ${RATIO_MIN_DAYS}` : `Return so far x 365 / ${bot.daysLive.toFixed(1)} days. Not a forecast.`}
         />
         <Stat
           label="Sharpe"
-          value={bot.liveSharpe === null ? '–' : bot.liveSharpe.toFixed(1)}
+          value={bot.sharpe === null ? '–' : bot.sharpe.toFixed(1)}
           hint={
             bot.liveSharpe === null
               ? 'Not reported for this bot yet'
-              : `Live, over ${bot.sharpeDays} days${bot.btSharpe === null ? '' : `. Backtest: ${bot.btSharpe.toFixed(1)}`}`
+              : bot.sharpe === null
+                ? `Shown from day ${RATIO_MIN_DAYS}${bot.btSharpe === null ? '' : `. Backtest: ${bot.btSharpe.toFixed(1)}`}`
+                : `Live, over ${bot.sharpeDays} days${bot.btSharpe === null ? '' : `. Backtest: ${bot.btSharpe.toFixed(1)}`}`
           }
         />
         <Stat label="Worst drop" value={bot.mdd > 0 ? `-${bot.mdd.toFixed(1)}%` : '0%'} />

@@ -64,8 +64,10 @@ export interface Bot extends BotSnapshot {
   returnPct: number;
   daysLive: number;
   winRate: number | null;
-  /** Simple annualised return in % (return x 365 / days live), null before APY_MIN_DAYS */
+  /** Simple annualised return in % (return x 365 / days live), null before RATIO_MIN_DAYS */
   apy: number | null;
+  /** liveSharpe once there are RATIO_MIN_DAYS of results, null before */
+  sharpe: number | null;
   /** Rough daily notional traded as a multiple of the account (for fee estimates) */
   turnoverPerDay: number;
   /** points for charts: [ms timestamp, equity] */
@@ -79,8 +81,9 @@ export interface Bot extends BotSnapshot {
 export const SNAPSHOT_AS_OF = new Date(`${snapshot.asOf}Z`);
 /** Days of paper results we want before a bot is offered for real money. */
 export const TRACK_RECORD_TARGET_DAYS = 90;
-/** APY needs at least this many days of results; before that a yearly figure is mostly noise. */
-export const APY_MIN_DAYS = 7;
+/** APY and Sharpe need at least this many days of results. Before that they are mostly noise:
+ *  one flat day plus one active day always gives a Sharpe of +13.5 or -13.5, whatever the P&L. */
+export const RATIO_MIN_DAYS = 7;
 /** The builder fee the bots would charge, in basis points (1 bp = 0.01%). */
 export const BUILDER_FEE_BPS = 1;
 
@@ -206,6 +209,7 @@ function build(s: BotSnapshot, asOf: Date): Bot | null {
     daysLive,
     winRate: s.closed > 0 ? (s.wins / s.closed) * 100 : null,
     apy: null,
+    sharpe: null,
     turnoverPerDay: notional / startBalance / daysLive,
     series,
     tradesUntilMs: s.tradesUntil ? startedMs + s.tradesUntil * 36e5 : null,
@@ -216,12 +220,21 @@ function build(s: BotSnapshot, asOf: Date): Bot | null {
   return withEquity(bot, s.equity, asOf.getTime());
 }
 
-/** Restate the equity-driven figures (P&L, return, APY) at a new equity reading. */
+/** Restate the figures that move with equity and time (P&L, return, APY, whether Sharpe shows). */
 export function withEquity(bot: Bot, equity: number, at: number): Bot {
   const pnl = equity - bot.startBalance;
   const returnPct = (pnl / bot.startBalance) * 100;
   const daysLive = Math.max(bot.daysLive, (at - Date.parse(`${bot.started}Z`)) / DAY);
-  return { ...bot, equity, pnl, returnPct, daysLive, apy: daysLive >= APY_MIN_DAYS ? (returnPct * 365) / daysLive : null };
+  const enough = daysLive >= RATIO_MIN_DAYS;
+  return {
+    ...bot,
+    equity,
+    pnl,
+    returnPct,
+    daysLive,
+    apy: enough ? (returnPct * 365) / daysLive : null,
+    sharpe: enough ? bot.liveSharpe : null,
+  };
 }
 
 /** A live tick: new equity, open count, a moving last point on the curve and today's P&L. */
